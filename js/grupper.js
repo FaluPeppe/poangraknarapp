@@ -14,13 +14,17 @@
 //     cirkeln. Därifrån läggs de snabbt in i en grupp igen.
 //
 // INGET av detta - varken den lokala närvaromarkeringen eller
-// gruppindelningen - sparas till servern. Allt lever bara i minnet här,
-// så länge sidan är öppen.
+// gruppindelningen - sparas till servern. Gruppindelningen sparas dock
+// lokalt i webbläsaren (localStorage), så länge den valda inställningen
+// "Spara gruppindelning" i Appinställningar (se gruppminne.js) inte är
+// "Tills appen stängs" - standard är att den ligger kvar resten av dagen.
+// Den lokala närvaromarkeringen sparas aldrig, bara gruppindelningen.
 
 import { anropaMedToken } from "./auth.js";
 import { visaToast, textFargForBg } from "./ui.js";
 import { nav } from "./nav.js";
 import { byggAntalGrupperStegare } from "./antalgrupper.js";
+import { laddaSparadGruppindelning, sparaGruppindelningLokalt } from "./gruppminne.js";
 
 // spelar_id -> true/false. Modulnivå (överlever navigering fram och
 // tillbaka i samma sittning), men skickas ALDRIG till servern. Synkas från
@@ -28,8 +32,11 @@ import { byggAntalGrupperStegare } from "./antalgrupper.js";
 // initGrupper - och kan sedan finjusteras lokalt inför slumpningen.
 const lokaltNarvarande = new Map();
 
-// spelar_id -> grupp_namn. Samma modulnivå-princip som ovan.
+// spelar_id -> grupp_namn. Samma modulnivå-princip som ovan, men till
+// skillnad från lokaltNarvarande återställs den vid sidladdning från
+// localStorage (om inställningen tillåter det) - se gruppminne.js.
 const gruppindelning = new Map();
+for (const [id, namn] of laddaSparadGruppindelning()) gruppindelning.set(id, namn);
 
 // Läses (och muteras direkt, t.ex. via .set()) av Poäng-skärmens
 // "vilka spelare"-bottenblad (poang.js) - SAMMA Map-referens, inte en
@@ -123,6 +130,12 @@ export async function initGrupper(on401) {
 }
 
 function rendera(spelare, grupper, on401) {
+  // Alla ändringar av gruppindelningen (slumpning, flytt, nollställning,
+  // städning i initGrupper m.m.) följs redan av ett anrop hit - så det
+  // räcker att spara lokalt EN gång här, istället för vid varje enskild
+  // mutation ovan.
+  sparaGruppindelningLokalt(gruppindelning);
+
   const container = document.getElementById("grupper-container");
   container.innerHTML = "";
 

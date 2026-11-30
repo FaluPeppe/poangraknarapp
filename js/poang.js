@@ -9,7 +9,10 @@ import { visaToast, textFargForBg, formateraDatumTid, byggDialog, dlgKnapp } fro
 import { nav } from "./nav.js";
 import { spelaLjud, vibrera } from "./ljud.js";
 import { byggAntalGrupperStegare } from "./antalgrupper.js";
-import { hamtaGruppindelning, byggFlyttaKnapp, byggTaUrGruppKnapp, hamtaGruppindelningForSparning } from "./grupper.js";
+import {
+  hamtaGruppindelning, byggFlyttaKnapp, byggTaUrGruppKnapp, hamtaGruppindelningForSparning,
+  synkroniseraGruppindelning, sparaGruppindelningEfterAndring,
+} from "./grupper.js";
 
 // ---- Tidtagarur-tillstånd (modulnivå - överlever navigering mellan
 // flikar, precis som Intervaller-timerns tillstånd) ----
@@ -216,9 +219,9 @@ function oppnaBottenblad({ rubrik, kantfarg }) {
 }
 
 // ---- Bottenblad: vilka spelare tillhör den här gruppen just nu ----
-// Använder SAMMA lokala gruppindelning som Dela in grupper (grupper.js) -
-// en flytt här syns direkt där också, och tvärtom. Sparas aldrig till
-// servern (se grupper.js för resonemanget).
+// Använder SAMMA gruppindelning som Dela in grupper (grupper.js) - en
+// flytt här syns direkt där också, och tvärtom. Sparas (till servern eller
+// lokalt) enligt samma delningsläge som där - se grupper.js.
 function visaSpelareBottenblad(grupp, alla_grupper, spelare, on401) {
   const { innehall, stang } = oppnaBottenblad({ rubrik: grupp.grupp_namn, kantfarg: grupp.grupp_farg });
 
@@ -253,6 +256,7 @@ function visaSpelareBottenblad(grupp, alla_grupper, spelare, on401) {
       andra_grupper.forEach(mal => {
         const knapp = byggFlyttaKnapp(mal, "Flytta till", () => {
           gruppindelning.set(s.id, mal.grupp_namn);
+          sparaGruppindelningEfterAndring(on401);
           uppdateraLagRad(alla_grupper, spelare, on401);
           ritaInnehall();
         });
@@ -260,6 +264,7 @@ function visaSpelareBottenblad(grupp, alla_grupper, spelare, on401) {
       });
       knappGrupp.appendChild(byggTaUrGruppKnapp(() => {
         gruppindelning.delete(s.id);
+        sparaGruppindelningEfterAndring(on401);
         uppdateraLagRad(alla_grupper, spelare, on401);
         ritaInnehall();
       }));
@@ -269,6 +274,9 @@ function visaSpelareBottenblad(grupp, alla_grupper, spelare, on401) {
     });
   }
   ritaInnehall();
+  // Hämta ev. ändringar en annan ledare gjort sedan sist (no-op om
+  // delningsläget är "egen") och rita om med den färska indelningen.
+  synkroniseraGruppindelning(on401).then(ritaInnehall);
 }
 
 // ---- Bottenblad: avsluta matchen och spara den ----

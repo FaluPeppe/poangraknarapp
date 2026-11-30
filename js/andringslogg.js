@@ -11,9 +11,10 @@
 // Siffrorna är inte decimaler: efter 1.9 kommer 1.10. v1.0 = den dag
 // changeloggen infördes (2026-09-29).
 
-export const VERSION = "1.6";
+export const VERSION = "1.7";
 
 const LOGG = [
+  { datum: "2026-12-01", text: "Dela in grupper delas nu mellan alla ledare i laget - du ser samma indelning som dina kollegor, och ändringar syns för alla. Välj \"Bara jag ser den här\" om du vill köra en egen, parallell indelning." },
   { datum: "2026-10-19", text: "Gruppindelningen försvinner inte så lätt längre - den ligger nu kvar resten av dagen som standard. Ändra till \"Tills jag nollställer\" eller \"Tills appen stängs\" under Appinställningar → Spara gruppindelning." },
   { datum: "2026-10-09", text: "Dela in grupper: välj \"Ta inte med målvakter\" när du slumpar, och ta ur en spelare ur alla grupper med ✕. De hamnar i Utanför grupperna." },
   { datum: "2026-10-04", text: "Större och tydligare spelarnamn i grupperna – både i Dela in grupper och när du trycker på en grupp i Poäng." },

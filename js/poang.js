@@ -521,7 +521,7 @@ function oppnaTidtagareDialog(on401) {
 
   const { overlay, dialog } = byggDialog("Ställ in tiden");
 
-  function byggStegareRad(etikett, varde, steg, max, satt) {
+  function byggStegareRad(etikett, varde, steg, max, satt, wrap = false) {
     const p = document.createElement("p");
     p.textContent = etikett;
     dialog.appendChild(p);
@@ -548,11 +548,18 @@ function oppnaTidtagareDialog(on401) {
     upp.textContent = "+";
 
     function uppdatera(nytt) {
-      let v = Math.max(0, parseInt(nytt, 10) || 0);
-      if (max !== null) v = Math.min(max, v);
+      let v = parseInt(nytt, 10) || 0;
+      if (wrap && max !== null) {
+        // Runt-om istället för stopp vid taket - t.ex. sekunder 45 + 15 -> 0
+        // igen, inte kvarklämd på 59.
+        v = ((v % (max + 1)) + (max + 1)) % (max + 1);
+      } else {
+        v = Math.max(0, v);
+        if (max !== null) v = Math.min(max, v);
+      }
       satt(v);
       falt.value = v;
-      ner.disabled = v <= 0;
+      ner.disabled = !wrap && v <= 0;
     }
     ner.disabled = varde() <= 0;
     ner.onclick = () => uppdatera(varde() - steg);
@@ -564,7 +571,7 @@ function oppnaTidtagareDialog(on401) {
   }
 
   byggStegareRad("Minuter", () => val_min, 1, null, (v) => { val_min = v; });
-  byggStegareRad("Sekunder", () => val_sek, 15, 59, (v) => { val_sek = v; });
+  byggStegareRad("Sekunder", () => val_sek, 15, 59, (v) => { val_sek = v; }, true);
 
   const knappRad = document.createElement("div");
   knappRad.className = "dialog-knapprad-huvud";

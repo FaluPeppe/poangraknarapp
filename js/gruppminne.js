@@ -73,6 +73,7 @@ function visaDelningslageHjalp() {
     "<strong>👥 Delad</strong> - lagets gemensamma match. Grupper och poäng delas med alla ledare - alla ser och kan ändra samma sak." +
     "<br><br>" +
     "<strong>🔒 Egen match</strong> - din egen, separata match. Egna grupper och egen poängräkning, helt skild från den delade. " +
+    "Bra att använda om ni kör flera parallella poängmatcher samtidigt i samma lag. " +
     "Syns inte för andra ledare förrän du trycker Avsluta match - då sparas den precis som vanligt, i Historik och Statistik.";
   dialog.appendChild(text);
 

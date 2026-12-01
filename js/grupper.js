@@ -300,13 +300,15 @@ function rendera(spelare, grupper, on401, hoppaOverSparning) {
   // ---- Godkänn-knapp ----
   // OBS: varje tilldelning ovan gäller redan direkt (inget "utkast"-läge
   // att skilja på i vår modell) - den här knappen är en tydlig
-  // avslutningspunkt: den tar dig tillbaka dit du kom ifrån (Närvaro eller
-  // Poäng), precis som "← Tillbaka", och bekräftar med en toast.
+  // avslutningspunkt: den tar dig till Poäng för att sätta igång matchen,
+  // ALLTID (oavsett om man kom från Närvaro eller Poäng - till skillnad
+  // från "← Tillbaka", som respekterar ursprunget), och bekräftar med en
+  // toast.
   const godkannKnapp = document.createElement("button");
   godkannKnapp.className = "knapp-godkann";
   godkannKnapp.textContent = "✓ Godkänn och kör igång";
   godkannKnapp.onclick = () => {
-    nav.gaTillbakaFranGrupper();
+    nav.gaTillPoang();
     visaToast("Gruppindelningen är genomförd.");
   };
   container.appendChild(godkannKnapp);

@@ -23,6 +23,7 @@
 // /poang/nollstall, /avsluta).
 
 import { anropaMedToken } from "./auth.js";
+import { byggDialog, dlgKnapp } from "./ui.js";
 
 let delningslage = "delad";
 
@@ -37,8 +38,12 @@ export function sparaDelningslage(varde) {
 // Diskret men tydlig läges-knapp: en liten badge som visar NUVARANDE läge
 // och växlar till det andra vid klick. Neutral/grå för "delad" (det man
 // inte ska behöva lägga märke till), en varm ton för "egen" (en medveten
-// avvikelse man bör se att man gjort).
+// avvikelse man bör se att man gjort). En liten "?"-knapp bredvid öppnar en
+// kort förklaring - utan att konkurrera visuellt med själva läges-knappen.
 export function byggDelningsvaljare(nuvarandeLage, onByt) {
+  const wrapper = document.createElement("span");
+  wrapper.className = "delningsvaljare-wrapper";
+
   const knapp = document.createElement("button");
   knapp.className = "delningsvaljare" + (nuvarandeLage === "egen" ? " delningsvaljare-egen" : "");
   knapp.textContent = nuvarandeLage === "delad" ? "👥 Delad" : "🔒 Egen match";
@@ -46,7 +51,37 @@ export function byggDelningsvaljare(nuvarandeLage, onByt) {
     ? "Delad med laget - tryck för att istället köra en egen, privat match"
     : "Din egen, privata match - syns inte för andra ledare förrän du sparar den. Tryck för att gå tillbaka till den delade.";
   knapp.onclick = () => onByt(nuvarandeLage === "delad" ? "egen" : "delad");
-  return knapp;
+  wrapper.appendChild(knapp);
+
+  const hjalpKnapp = document.createElement("button");
+  hjalpKnapp.type = "button";
+  hjalpKnapp.className = "delningsvaljare-hjalp";
+  hjalpKnapp.textContent = "?";
+  hjalpKnapp.setAttribute("aria-label", "Vad är skillnaden mellan Delad och Egen match?");
+  hjalpKnapp.onclick = () => visaDelningslageHjalp();
+  wrapper.appendChild(hjalpKnapp);
+
+  return wrapper;
+}
+
+function visaDelningslageHjalp() {
+  const { overlay, dialog } = byggDialog("Delad eller egen match?");
+
+  const text = document.createElement("p");
+  text.style.fontSize = "0.875rem";
+  text.innerHTML =
+    "<strong>👥 Delad</strong> - lagets gemensamma match. Grupper och poäng delas med alla ledare - alla ser och kan ändra samma sak." +
+    "<br><br>" +
+    "<strong>🔒 Egen match</strong> - din egen, separata match. Egna grupper och egen poängräkning, helt skild från den delade. " +
+    "Syns inte för andra ledare förrän du trycker Avsluta match - då sparas den precis som vanligt, i Historik och Statistik.";
+  dialog.appendChild(text);
+
+  const knappRad = document.createElement("div");
+  knappRad.className = "dialog-knapprad-huvud";
+  knappRad.appendChild(dlgKnapp("dialog-knapp-primar", "Förstått", () => overlay.remove()));
+  dialog.appendChild(knappRad);
+
+  document.body.appendChild(overlay);
 }
 
 // ---- Gruppindelningen mot servern (/gruppindelning) - för BÅDA lägena,

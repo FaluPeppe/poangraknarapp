@@ -160,6 +160,7 @@ document.getElementById("grupper-tillbaka-knapp").addEventListener("click", gaTi
 // Koppla in nav-bryggan - se nav.js för varför detta görs indirekt.
 nav.gaTillGrupper = (ursprung) => visaGrupperSkarm(ursprung);
 nav.gaTillbakaFranGrupper = gaTillbakaFranGrupper;
+nav.gaTillPoang = () => visaHuvudflik("poang");
 nav.gaTillHanteraSkarm = (namn, aterkomst) => {
   if (aterkomst) aterkomstSkarm = aterkomst;
   visaHanteraSkarm(namn);

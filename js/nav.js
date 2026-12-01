@@ -6,6 +6,12 @@
 export const nav = {
   gaTillGrupper: (ursprung) => {}, // ursprung: "narvaro" | "poang" - styr vart "← Tillbaka" leder
   gaTillbakaFranGrupper: () => {}, // tillbaka dit man kom ifrån (samma som "← Tillbaka")
+  // "✓ Godkänn och kör igång" på Dela in grupper - går ALLTID till Poäng,
+  // oavsett om man kom därifrån eller från Närvaro (Peters uttryckliga
+  // önskan: man delar in grupper för att sätta igång en poängmatch).
+  // Skiljer sig alltså från gaTillbakaFranGrupper, som respekterar
+  // ursprunget - den används fortfarande av "← Tillbaka".
+  gaTillPoang: () => {},
 
   // Hoppa direkt mellan två Hantera-skärmar, t.ex. från Hantera spelare till
   // Hantera positioner när man upptäcker att inga positioner finns än.

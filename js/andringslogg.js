@@ -11,10 +11,11 @@
 // Siffrorna är inte decimaler: efter 1.9 kommer 1.10. v1.0 = den dag
 // changeloggen infördes (2026-09-29).
 
-export const VERSION = "1.8";
+export const VERSION = "1.9";
 
 const LOGG = [
-  { datum: "2026-12-01", text: "Statistik → Poäng per spelare räknar nu rätt även om ni byter spelare mellan grupperna mitt i matchen (t.ex. en joker) - varje spelare får bara poängen för den tid hen faktiskt var med i gruppen. Kräver delad gruppindelning." },
+  { datum: "2026-12-01", text: "Nytt: kör en egen, parallell poängmatch. En liten knapp på Dela in grupper och Poäng (\"👥 Delad\"/\"🔒 Egen match\") växlar till dina egna grupper och din egen poängräkning, utan att påverka den delade matchen. Sparas och syns i Historik/Statistik precis som vanligt. Ersätter den gamla \"Spara gruppindelning\"-inställningen, som tagits bort." },
+  { datum: "2026-12-01", text: "Statistik → Poäng per spelare räknar nu rätt även om ni byter spelare mellan grupperna mitt i matchen (t.ex. en joker) - varje spelare får bara poängen för den tid hen faktiskt var med i gruppen." },
   { datum: "2026-12-01", text: "Dela in grupper delas nu mellan alla ledare i laget - du ser samma indelning som dina kollegor, och ändringar syns för alla. Välj \"Bara jag ser den här\" om du vill köra en egen, parallell indelning." },
   { datum: "2026-10-19", text: "Gruppindelningen försvinner inte så lätt längre - den ligger nu kvar resten av dagen som standard. Ändra till \"Tills jag nollställer\" eller \"Tills appen stängs\" under Appinställningar → Spara gruppindelning." },
   { datum: "2026-10-09", text: "Dela in grupper: välj \"Ta inte med målvakter\" när du slumpar, och ta ur en spelare ur alla grupper med ✕. De hamnar i Utanför grupperna." },

@@ -1,199 +1,80 @@
-// Två saker som styr "Dela in grupper"-indelningen, utöver själva
-// grupper.js:
+// Delningsläge för Dela in grupper OCH Poäng-skärmen: "delad" (standard)
+// eller "egen". Ett AKTIVT, synligt men diskret val - en liten
+// läges-knapp högst upp på båda skärmarna (byggDelningsvaljare nedan) -
+// inte gömt i Appinställningar, och väljs INTE ihåg mellan sidladdningar:
+// en ny sidladdning kör alltid på "delad" (Peters uttryckliga önskan: "har
+// man inte koll ska det köras på med delad"). Lever bara i minnet här,
+// så länge sidan är öppen - delat mellan grupper.js och poang.js.
 //
-// 1) DELNINGSLÄGE - "delad" (standard) eller "egen". Väljs AKTIVT med en
-//    pillknapp-rad direkt på Dela in grupper-skärmen (inte i
-//    Appinställningar - det här ska synas och väljas varje gång man vill
-//    avvika från standard):
-//      - "delad": indelningen ligger på servern (tabellen gruppindelning,
-//        se worker.js) och delas mellan ALLA ledare i laget - den du ser
-//        är den alla andra också ser och kan ändra.
-//      - "egen": en privat indelning som ALDRIG skickas till servern -
-//        bara den här telefonen ser den. Till för att t.ex. köra en egen,
-//        parallell poängmatch samtidigt som en kollega kör den delade.
-//    Lägesvalet i sig är personligt och sparas lokalt (vilket läge DU
-//    senast valde på DEN HÄR telefonen) - inte delat, inte på servern.
+//   - "delad": lagets GEMENSAMMA match - grupper, poäng och
+//     gruppindelning ligger på servern och delas mellan ALLA ledare.
+//   - "egen": en ledares HELT SEPARATA, parallella match - egna grupper,
+//     egen poängräkning, egen gruppindelning. Ligger OCKSÅ på servern
+//     (annars skulle vi tvingas duplicera all logik för perioder/poäng-
+//     per-spelare i frontend) men scopad per (lag, DEN HÄR personens
+//     e-post) - ingen annan ledare ser eller kan ändra den. Bara den
+//     FÄRDIGA, sparade matchen (vid "Avsluta match") blir synlig för
+//     andra, i Historik/Statistik.
 //
-// 2) SPARLÄGE (gäller bara när delningsläget är "egen" - den delade
-//    indelningen ligger redan kvar på servern tills någon ändrar den, och
-//    styrs inte av detta). Personlig inställning under Appinställningar,
-//    samma mönster som textstorlek.js. Tre lägen:
-//      - "dygn" (standard): den egna indelningen sparas i localStorage och
-//        läses tillbaka så länge det fortfarande är samma DATUM (lokal
-//        tid) som när den sparades. Vid ett nytt datum räknas den som
-//        gammal och laddas inte in - precis som att den försvunnit vid
-//        midnatt.
-//      - "manuell": ligger kvar i localStorage tills man själv trycker
-//        "↺ Nollställ" på Dela in grupper-skärmen, oavsett hur lång tid
-//        som gått.
-//      - "session": sparas INTE i localStorage, bara i minnet
-//        (grupper.js:s modulnivå-Map), och försvinner så fort
-//        sidan/appen stängs eller laddas om.
+// Servern avgör "agare" (worker.js: agare_for) utifrån samma `lage` som
+// skickas med i varje anrop - se hamtaGruppindelningFranServer/
+// sparaGruppindelningTillServer nedan, och motsvarande `lage`-parameter i
+// grupper.js/poang.js:s övriga serveranrop (/poang, /poang/antal,
+// /poang/nollstall, /avsluta).
 
-import { byggInstallningsRad } from "./ui.js";
 import { anropaMedToken } from "./auth.js";
 
-const NYCKEL_INSTALLNING = "kif_gruppminne";
-const NYCKEL_DATA = "kif_gruppindelning_sparad";
-const LAGEN = [
-  { varde: "dygn", etikett: "Resten av dagen" },
-  { varde: "manuell", etikett: "Tills jag nollställer" },
-  { varde: "session", etikett: "Tills appen stängs" },
-];
-
-function aktuelltLage() {
-  try {
-    const v = localStorage.getItem(NYCKEL_INSTALLNING);
-    return LAGEN.some(l => l.varde === v) ? v : "dygn";
-  } catch (fel) {
-    return "dygn";
-  }
-}
-
-function idagsDatum() {
-  const d = new Date();
-  const pad = n => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-export function rensaSparadGruppindelning() {
-  try { localStorage.removeItem(NYCKEL_DATA); } catch (fel) { /* ignoreras */ }
-}
-
-// Kallas EN gång vid sidladdning (modulnivå i grupper.js) - returnerar
-// sparade [spelar_id, grupp_namn]-par att återställa, eller [] om
-// inställningen är "session", inget är sparat, eller (för "dygn") det
-// sparade är från ett tidigare datum.
-export function laddaSparadGruppindelning() {
-  const lage = aktuelltLage();
-  if (lage === "session") return [];
-  try {
-    const rått = localStorage.getItem(NYCKEL_DATA);
-    if (!rått) return [];
-    const sparad = JSON.parse(rått);
-    if (lage === "dygn" && sparad.datum !== idagsDatum()) return [];
-    return Array.isArray(sparad.data) ? sparad.data : [];
-  } catch (fel) {
-    return [];
-  }
-}
-
-// Kallas varje gång gruppindelningen kan ha ändrats (se rendera() i
-// grupper.js) - skriver den aktuella Mapen till localStorage, om
-// inställningen inte är "session".
-export function sparaGruppindelningLokalt(gruppindelning) {
-  if (aktuelltLage() === "session") return;
-  try {
-    localStorage.setItem(NYCKEL_DATA, JSON.stringify({
-      datum: idagsDatum(),
-      data: [...gruppindelning.entries()],
-    }));
-  } catch (fel) { /* privat läge eller fullt - gäller bara nu */ }
-}
-
-function sparaLage(varde) {
-  try { localStorage.setItem(NYCKEL_INSTALLNING, varde); } catch (fel) { /* gäller bara nu */ }
-  // Utan detta skulle en gammal sparad indelning kunna dyka upp igen om man
-  // växlar bort från och sedan tillbaka till "dygn"/"manuell" samma dag.
-  if (varde === "session") rensaSparadGruppindelning();
-}
-
-// ---- Delningsläge: "delad" (standard, på servern) eller "egen" (bara
-// lokalt) - se kommentaren högst upp. ----
-const NYCKEL_DELNING = "kif_gruppindelning_delning";
+let delningslage = "delad";
 
 export function hamtaDelningslage() {
-  try {
-    const v = localStorage.getItem(NYCKEL_DELNING);
-    return v === "egen" ? "egen" : "delad";
-  } catch (fel) {
-    return "delad";
-  }
+  return delningslage;
 }
 
 export function sparaDelningslage(varde) {
-  try { localStorage.setItem(NYCKEL_DELNING, varde === "egen" ? "egen" : "delad"); } catch (fel) { /* gäller bara nu */ }
+  delningslage = varde === "egen" ? "egen" : "delad";
 }
 
-// Pillknapp-rad för att AKTIVT växla delningsläge - byggs in direkt i
-// Dela in grupper-skärmen (grupper.js), inte gömt i Appinställningar.
-// onByt(nyttLage) anropas bara när man faktiskt byter läge.
+// Diskret men tydlig läges-knapp: en liten badge som visar NUVARANDE läge
+// och växlar till det andra vid klick. Neutral/grå för "delad" (det man
+// inte ska behöva lägga märke till), en varm ton för "egen" (en medveten
+// avvikelse man bör se att man gjort).
 export function byggDelningsvaljare(nuvarandeLage, onByt) {
-  const wrapper = document.createElement("div");
-
-  const rubrik = document.createElement("p");
-  rubrik.className = "grupper-info-liten";
-  rubrik.style.marginBottom = "6px";
-  rubrik.textContent = "Gruppindelning:";
-  wrapper.appendChild(rubrik);
-
-  const rad = document.createElement("div");
-  rad.className = "spelar-pillar";
-  [
-    { varde: "delad", etikett: "👥 Delad med laget" },
-    { varde: "egen", etikett: "🔒 Bara jag ser den här" },
-  ].forEach(v => {
-    const knapp = document.createElement("button");
-    knapp.className = "spelar-pill" + (v.varde === nuvarandeLage ? " vald" : "");
-    knapp.textContent = v.etikett;
-    knapp.onclick = () => { if (v.varde !== nuvarandeLage) onByt(v.varde); };
-    rad.appendChild(knapp);
-  });
-  wrapper.appendChild(rad);
-
-  const forklaring = document.createElement("p");
-  forklaring.className = "grupper-info-liten";
-  forklaring.textContent = nuvarandeLage === "delad"
-    ? "Alla ledare i laget ser och kan ändra samma indelning."
-    : "Bara du ser den här indelningen - övriga ledare påverkas inte, och ser inte vad du gör.";
-  wrapper.appendChild(forklaring);
-
-  return wrapper;
+  const knapp = document.createElement("button");
+  knapp.className = "delningsvaljare" + (nuvarandeLage === "egen" ? " delningsvaljare-egen" : "");
+  knapp.textContent = nuvarandeLage === "delad" ? "👥 Delad" : "🔒 Egen match";
+  knapp.title = nuvarandeLage === "delad"
+    ? "Delad med laget - tryck för att istället köra en egen, privat match"
+    : "Din egen, privata match - syns inte för andra ledare förrän du sparar den. Tryck för att gå tillbaka till den delade.";
+  knapp.onclick = () => onByt(nuvarandeLage === "delad" ? "egen" : "delad");
+  return knapp;
 }
 
-// ---- Servern (bara när delningsläget är "delad") ----
-export async function hamtaDeladGruppindelning(on401) {
-  const res = await anropaMedToken("/gruppindelning", {}, on401);
+// ---- Gruppindelningen mot servern (/gruppindelning) - för BÅDA lägena,
+// servern skiljer dem åt via `lage` (se worker.js: agare_for). ----
+export async function hamtaGruppindelningFranServer(lage, on401) {
+  const res = await anropaMedToken(`/gruppindelning?lage=${lage}`, {}, on401);
   if (!res.ok) throw new Error("Kunde inte hämta gruppindelningen.");
   return await res.json();
 }
 
-export async function sparaDeladGruppindelning(gruppindelning, on401) {
+export async function sparaGruppindelningTillServer(gruppindelning, lage, on401) {
   try {
     await anropaMedToken("/gruppindelning", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ indelning: Object.fromEntries(gruppindelning) }),
+      body: JSON.stringify({ indelning: Object.fromEntries(gruppindelning), lage }),
     }, on401);
   } catch (fel) {
-    // Tyst - samma resonemang som sparaInstallning i grupper.js: en missad
-    // synk är inte kritiskt, nästa sparning/hämtning rättar till det.
+    // Tyst - samma resonemang som övriga "spara i bakgrunden"-anrop i
+    // appen: en missad synk är inte kritiskt, nästa sparning rättar till det.
   }
 }
 
-// Inställningsrad (etikett + tre radioknappar på en rad) för
-// Appinställningar.
-export function byggGruppminneValjare() {
-  const kontroll = document.createElement("div");
-  kontroll.className = "installning-kontroll";
-  const nu = aktuelltLage();
-  LAGEN.forEach(l => {
-    const rad = document.createElement("label");
-    rad.className = "radio-rad";
-    const radio = document.createElement("input");
-    radio.type = "radio";
-    radio.name = "gruppminne";
-    radio.value = l.varde;
-    radio.checked = l.varde === nu;
-    radio.onchange = () => sparaLage(l.varde);
-    rad.appendChild(radio);
-    rad.appendChild(document.createTextNode(" " + l.etikett));
-    kontroll.appendChild(rad);
-  });
-
-  return byggInstallningsRad(
-    "Spara gruppindelning",
-    "Gäller bara när du valt \"Bara jag ser den här\" på Dela in grupper-skärmen. Hur länge den egna indelningen ska ligga kvar på den här telefonen innan den försvinner.",
-    kontroll
-  );
+// Vänlig visningsetikett för en "agare" (se omgangar.agare i historiken) -
+// "Laget" för den delade matchen, annars e-postens lokala del (det finns
+// inget sparat visningsnamn per ledare än) som en bästa-möjliga gissning.
+export function formateraAgare(agare) {
+  if (!agare || agare === "delad") return "Laget";
+  const vid = agare.indexOf("@");
+  return vid > 0 ? agare.slice(0, vid) : agare;
 }

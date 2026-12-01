@@ -18,24 +18,26 @@
 // listan i Inställningar → Hantera närvaro (narvaro.js), så att du och en
 // tränarkollega kan jobba med olika urval samtidigt utan att krocka.
 //
-// Gruppindelningen (gruppindelning) däremot beror på DELNINGSLÄGET, som
-// väljs aktivt direkt på den här skärmen (se gruppminne.js):
-//   - "delad" (standard): ligger på servern (tabellen gruppindelning) och
-//     delas mellan ALLA ledare i laget - en flytt en ledare gör syns för
-//     alla andra nästa gång de öppnar skärmen eller ett gruppfönster.
-//   - "egen": en privat indelning som aldrig skickas till servern, bara
-//     sparas lokalt i webbläsaren (localStorage, styrt av inställningen
-//     "Spara gruppindelning") - till för att t.ex. köra en egen, parallell
-//     poängmatch samtidigt som en kollega kör den delade.
+// Gruppindelningen (gruppindelning) ligger DÄREMOT alltid på servern - men
+// scopad per DELNINGSLÄGE (se gruppminne.js), som väljs aktivt med en
+// diskret knapp direkt på den här skärmen (och på Poäng-skärmen):
+//   - "delad" (standard): lagets gemensamma indelning - delas mellan ALLA
+//     ledare. En flytt en ledare gör syns för alla andra nästa gång de
+//     öppnar skärmen eller ett gruppfönster.
+//   - "egen": en HELT SEPARAT, privat indelning (egna grupper, egen
+//     poängräkning på Poäng-skärmen) som bara den inloggade personen ser -
+//     till för att köra en parallell poängmatch samtidigt som den delade.
+//     Ligger ändå på servern (bara under den här personens e-post, se
+//     worker.js: agare_for) - annars hade vi behövt duplicera hela
+//     poäng-per-spelare-logiken i frontend också.
 
 import { anropaMedToken } from "./auth.js";
 import { visaToast, textFargForBg } from "./ui.js";
 import { nav } from "./nav.js";
 import { byggAntalGrupperStegare } from "./antalgrupper.js";
 import {
-  laddaSparadGruppindelning, sparaGruppindelningLokalt,
   hamtaDelningslage, sparaDelningslage, byggDelningsvaljare,
-  hamtaDeladGruppindelning, sparaDeladGruppindelning,
+  hamtaGruppindelningFranServer, sparaGruppindelningTillServer,
 } from "./gruppminne.js";
 
 // spelar_id -> true/false. Modulnivå (överlever navigering fram och
@@ -44,27 +46,20 @@ import {
 // initGrupper - och kan sedan finjusteras lokalt inför slumpningen.
 const lokaltNarvarande = new Map();
 
-// spelar_id -> grupp_namn. Modulnivå (överlever navigering fram och
-// tillbaka i samma sittning). Vid "egen" delningsläge återställs den vid
-// sidladdning från localStorage (om inställningen tillåter det) - vid
-// "delad" börjar den tom här och hämtas istället från servern första
-// gången Dela in grupper eller ett gruppfönster öppnas, se
-// synkroniseraGruppindelning.
+// spelar_id -> grupp_namn. Modulnivå-cache av servern (för DET lägets
+// agare - se hamtaDelningslage) - börjar tom, fylls av
+// synkroniseraGruppindelning första gången Dela in grupper eller ett
+// gruppfönster öppnas.
 const gruppindelning = new Map();
-if (hamtaDelningslage() === "egen") {
-  for (const [id, namn] of laddaSparadGruppindelning()) gruppindelning.set(id, namn);
-}
 
-// Hämtar den delade indelningen från servern och ERSÄTTER hela den lokala
-// Mapen med den - no-op om delningsläget är "egen" (då finns ingenting på
-// servern att hämta, och den egna indelningen ska inte röras). Anropas vid
-// varje öppning av Dela in grupper (initGrupper) och av Poäng-skärmens
-// "vilka spelare"-gruppfönster, så båda ser senaste ändringen utan att vi
+// Hämtar gruppindelningen (för nuvarande delningsläge) från servern och
+// ERSÄTTER hela den lokala Mapen med den. Anropas vid varje öppning av
+// Dela in grupper (initGrupper) och av Poäng-skärmens "vilka
+// spelare"-gruppfönster, så båda ser senaste ändringen utan att vi
 // behöver en ständig bakgrundspolling.
 export async function synkroniseraGruppindelning(on401) {
-  if (hamtaDelningslage() !== "delad") return;
   try {
-    const rader = await hamtaDeladGruppindelning(on401);
+    const rader = await hamtaGruppindelningFranServer(hamtaDelningslage(), on401);
     gruppindelning.clear();
     rader.forEach(r => gruppindelning.set(r.spelar_id, r.grupp_namn));
   } catch (fel) {
@@ -72,16 +67,12 @@ export async function synkroniseraGruppindelning(on401) {
   }
 }
 
-// Sparar den aktuella gruppindelningen enligt delningsläget - till servern
-// om "delad", annars lokalt (localStorage) om "egen". Anropas (utan await -
-// medvetet "skicka och glöm", samma stil som sparaInstallning nedan) efter
-// VARJE ändring av gruppindelningen, i grupper.js såväl som poang.js.
+// Sparar den aktuella gruppindelningen till servern, för nuvarande
+// delningsläge. Anropas (utan await - medvetet "skicka och glöm", samma
+// stil som sparaInstallning nedan) efter VARJE ändring av
+// gruppindelningen, i grupper.js såväl som poang.js.
 export async function sparaGruppindelningEfterAndring(on401) {
-  if (hamtaDelningslage() === "egen") {
-    sparaGruppindelningLokalt(gruppindelning);
-  } else {
-    await sparaDeladGruppindelning(gruppindelning, on401);
-  }
+  await sparaGruppindelningTillServer(gruppindelning, hamtaDelningslage(), on401);
 }
 
 // Läses (och muteras direkt, t.ex. via .set()) av Poäng-skärmens
@@ -134,8 +125,8 @@ export async function initGrupper(on401) {
   try {
     [spelareRes, grupperRes] = await Promise.all([
       anropaMedToken("/spelare", {}, on401),
-      anropaMedToken("/poang", {}, on401), // återanvänder gruppnamn+färg härifrån
-      synkroniseraGruppindelning(on401), // no-op om delningsläget är "egen"
+      anropaMedToken(`/poang?lage=${hamtaDelningslage()}`, {}, on401), // återanvänder gruppnamn+färg härifrån
+      synkroniseraGruppindelning(on401),
     ]);
   } catch (fel) {
     if (fel.message !== "Utloggad") {
@@ -173,9 +164,8 @@ export async function initGrupper(on401) {
 }
 
 // Städa bort gruppval för spelare som inte längre finns kvar i truppen -
-// körs vid varje öppning av skärmen (initGrupper) OCH vid byte av
-// delningsläge, eftersom källan för gruppindelning (server/localStorage)
-// då byts ut och kan innehålla spelare som sedan tagits bort.
+// körs vid varje öppning av skärmen (initGrupper), eftersom den hämtade
+// gruppindelningen kan innehålla spelare som sedan tagits bort ur truppen.
 function stadaBortBorttagnaSpelare(spelare) {
   const finnsKvar = new Set(spelare.map(s => s.id));
   for (const id of gruppindelning.keys()) {
@@ -183,20 +173,13 @@ function stadaBortBorttagnaSpelare(spelare) {
   }
 }
 
-// Byter delningsläge: sparar valet, byter ut HELA den aktuella
-// gruppindelningen mot källan för det nya läget (servern för "delad",
-// localStorage för "egen" - aldrig en blandning av de två), städar och
-// ritar om.
-async function bytDelningslage(nyttLage, spelare, grupper, on401) {
+// Byter delningsläge: sparar valet och laddar om HELA skärmen - grupperna
+// (namn/färg/poäng) och gruppindelningen skiljer sig helt åt mellan
+// lägena, så det enklaste och säkraste är att köra samma init-sekvens som
+// vid en vanlig öppning av skärmen, bara med det nya läget aktivt.
+function bytDelningslage(nyttLage, on401) {
   sparaDelningslage(nyttLage);
-  gruppindelning.clear();
-  if (nyttLage === "egen") {
-    for (const [id, namn] of laddaSparadGruppindelning()) gruppindelning.set(id, namn);
-  } else {
-    await synkroniseraGruppindelning(on401);
-  }
-  stadaBortBorttagnaSpelare(spelare);
-  rendera(spelare, grupper, on401, true);
+  initGrupper(on401);
 }
 
 // hoppaOverSparning: true bara när renderingen kommer EFTER en hämtning
@@ -207,9 +190,8 @@ async function bytDelningslage(nyttLage, spelare, grupper, on401) {
 function rendera(spelare, grupper, on401, hoppaOverSparning) {
   if (!hoppaOverSparning) {
     // Alla ändringar av gruppindelningen följs redan av ett anrop hit - så
-    // det räcker att spara (lokalt eller till servern, enligt
-    // delningsläget) EN gång här, istället för vid varje enskild mutation.
-    // Medvetet utan await - "skicka och glöm", se
+    // det räcker att spara till servern EN gång här, istället för vid
+    // varje enskild mutation. Medvetet utan await - "skicka och glöm", se
     // sparaGruppindelningEfterAndring.
     sparaGruppindelningEfterAndring(on401);
   }
@@ -231,7 +213,7 @@ function rendera(spelare, grupper, on401, hoppaOverSparning) {
     <span class="grupper-info-liten">Det här påverkar bara den här indelningen - inte den delade närvarolistan under Närvaro.</span>`;
   container.appendChild(info);
 
-  container.appendChild(byggDelningsvaljare(hamtaDelningslage(), (nyttLage) => bytDelningslage(nyttLage, spelare, grupper, on401)));
+  container.appendChild(byggDelningsvaljare(hamtaDelningslage(), (nyttLage) => bytDelningslage(nyttLage, on401)));
 
   const raknare = document.createElement("p");
   raknare.className = "grupper-raknare";
@@ -281,7 +263,7 @@ function rendera(spelare, grupper, on401, hoppaOverSparning) {
   // närvaron (till skillnad från initGrupper), bara städar bort lokala
   // gruppval som pekar på en grupp som inte finns längre.
   container.appendChild(byggAntalGrupperStegare(grupper.length, on401, async () => {
-    const grupperRes = await anropaMedToken("/poang", {}, on401);
+    const grupperRes = await anropaMedToken(`/poang?lage=${hamtaDelningslage()}`, {}, on401);
     if (!grupperRes.ok) { visaToast("Kunde inte hämta de nya grupperna."); return; }
     const nyaGrupper = await grupperRes.json();
     const gruppNamn = new Set(nyaGrupper.map(g => g.grupp_namn));
@@ -289,7 +271,7 @@ function rendera(spelare, grupper, on401, hoppaOverSparning) {
       if (!gruppNamn.has(namn)) gruppindelning.delete(id);
     }
     rendera(spelare, nyaGrupper, on401);
-  }));
+  }, hamtaDelningslage()));
 
   if (narvarande_spelare.length > 0 && grupper.length > 0) {
     container.appendChild(byggSlumpmetodval(narvarande_spelare, grupper, spelare, on401));

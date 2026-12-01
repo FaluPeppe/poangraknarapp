@@ -12,6 +12,7 @@
 
 import { anropaMedToken } from "./auth.js";
 import { visaToast, textFargForBg, formateraDatumTid } from "./ui.js";
+import { formateraAgare } from "./gruppminne.js";
 
 export async function initPoangmatcher(on401) {
   const container = document.getElementById("poangmatcher-container");
@@ -62,7 +63,7 @@ function rendera(omgangar, on401) {
     namn.textContent = o.namn;
     const meta = document.createElement("div");
     meta.style.cssText = "font-size:0.75rem;color:#888;";
-    meta.textContent = formateraDatumTid(o.datum, o.tid);
+    meta.textContent = `${formateraDatumTid(o.datum, o.tid)} · ${formateraAgare(o.agare)}`;
     info.appendChild(namn);
     info.appendChild(meta);
     kort.appendChild(info);

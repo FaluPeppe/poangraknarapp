@@ -13,7 +13,9 @@ import { visaToast } from "./ui.js";
 // antal        - nuvarande antal grupper
 // on401        - utloggnings-callback som skickas vidare till anropaMedToken
 // efterAndring - körs (await:as) när servern bekräftat det nya antalet
-export function byggAntalGrupperStegare(antal, on401, efterAndring) {
+// lage         - "delad" eller "egen" (se gruppminne.js) - vilken ägares
+//                grupper som ska ändras.
+export function byggAntalGrupperStegare(antal, on401, efterAndring, lage) {
   const wrapper = document.createElement("div");
   wrapper.className = "antal-grupper-stegare";
 
@@ -25,7 +27,7 @@ export function byggAntalGrupperStegare(antal, on401, efterAndring) {
   nerKnapp.className = "farg-ikonknapp";
   nerKnapp.textContent = "▼";
   nerKnapp.disabled = antal <= 2;
-  nerKnapp.onclick = () => andra(antal - 1, on401, efterAndring);
+  nerKnapp.onclick = () => andra(antal - 1, on401, efterAndring, lage);
   wrapper.appendChild(nerKnapp);
 
   const varde = document.createElement("span");
@@ -39,19 +41,19 @@ export function byggAntalGrupperStegare(antal, on401, efterAndring) {
   // Om antalet just nu är under minimum (0, t.ex. innan grupperna skapats
   // första gången) ska ▲ hoppa direkt till minimum (2) - annars fastnar man
   // på antal + 1 = 1, som andra() tyst avvisar och knappen känns död.
-  uppKnapp.onclick = () => andra(antal < 2 ? 2 : antal + 1, on401, efterAndring);
+  uppKnapp.onclick = () => andra(antal < 2 ? 2 : antal + 1, on401, efterAndring, lage);
   wrapper.appendChild(uppKnapp);
 
   return wrapper;
 }
 
-async function andra(nytt_antal, on401, efterAndring) {
+async function andra(nytt_antal, on401, efterAndring, lage) {
   if (nytt_antal < 2) return;
   try {
     const res = await anropaMedToken("/poang/antal", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ antal: nytt_antal }),
+      body: JSON.stringify({ antal: nytt_antal, lage }),
     }, on401);
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Servern svarade med fel");

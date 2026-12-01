@@ -13,6 +13,7 @@ import {
   hamtaGruppindelning, byggFlyttaKnapp, byggTaUrGruppKnapp, hamtaGruppindelningForSparning,
   synkroniseraGruppindelning, sparaGruppindelningEfterAndring,
 } from "./grupper.js";
+import { hamtaDelningslage, sparaDelningslage, byggDelningsvaljare } from "./gruppminne.js";
 
 // ---- Tidtagarur-tillstånd (modulnivå - överlever navigering mellan
 // flikar, precis som Intervaller-timerns tillstånd) ----
@@ -77,8 +78,9 @@ async function laddaPoang(on401) {
   let poangRes, spelareRes;
   try {
     [poangRes, spelareRes] = await Promise.all([
-      anropaMedToken("/poang", {}, on401),
+      anropaMedToken(`/poang?lage=${hamtaDelningslage()}`, {}, on401),
       anropaMedToken("/spelare", {}, on401),
+      synkroniseraGruppindelning(on401),
     ]);
   } catch (fel) {
     return;
@@ -92,9 +94,22 @@ async function laddaPoang(on401) {
   rendera(grupper, spelare, on401);
 }
 
+// Byter delningsläge (Delad/Egen match - se gruppminne.js): sparar valet
+// och laddar om hela Poäng-skärmen, eftersom grupperna/poängen/
+// gruppindelningen skiljer sig helt åt mellan lägena.
+function bytDelningslage(nyttLage, on401) {
+  sparaDelningslage(nyttLage);
+  laddaPoang(on401);
+}
+
 function rendera(grupper, spelare, on401) {
   const container = document.getElementById("lag-container");
   container.innerHTML = "";
+
+  const delningsRad = document.createElement("div");
+  delningsRad.className = "poang-delningsrad";
+  delningsRad.appendChild(byggDelningsvaljare(hamtaDelningslage(), (nyttLage) => bytDelningslage(nyttLage, on401)));
+  container.appendChild(delningsRad);
 
   container.appendChild(byggTidtagare(on401));
   container.appendChild(byggGruppinstallning(grupper.length, on401));
@@ -288,6 +303,15 @@ function visaAvslutaBottenblad(grupper, on401) {
   const { innehall, stang } = oppnaBottenblad({ rubrik: "Avsluta match" });
   innehall.classList.add("avsluta-form");
 
+  // Extra tydlighet just här - det här är en sparande åtgärd, så det ska
+  // synas EXTRA klart vilken match (delad/egen) som sparas.
+  const lageInfo = document.createElement("p");
+  lageInfo.className = "grupper-info-liten";
+  lageInfo.textContent = hamtaDelningslage() === "delad"
+    ? "Du sparar den delade matchen - synlig för alla ledare."
+    : "Du sparar din egen match - syns för andra ledare först nu, i Historik/Statistik.";
+  innehall.appendChild(lageInfo);
+
   const label = document.createElement("label");
   label.textContent = "Namn på matchen";
   label.htmlFor = "omgang-namn-input";
@@ -330,7 +354,9 @@ function visaAvslutaBottenblad(grupper, on401) {
       const res = await anropaMedToken("/avsluta", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ omgang_namn, spelare_per_grupp: hamtaGruppindelningForSparning() }),
+        body: JSON.stringify({
+          omgang_namn, spelare_per_grupp: hamtaGruppindelningForSparning(), lage: hamtaDelningslage(),
+        }),
       }, on401);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Servern svarade med fel");
@@ -359,7 +385,7 @@ function byggGruppinstallning(antalGrupper, on401) {
   grupperKnapp.onclick = () => nav.gaTillGrupper("poang");
   rad.appendChild(grupperKnapp);
 
-  rad.appendChild(byggAntalGrupperStegare(antalGrupper, on401, () => laddaPoang(on401)));
+  rad.appendChild(byggAntalGrupperStegare(antalGrupper, on401, () => laddaPoang(on401), hamtaDelningslage()));
 
   return rad;
 }
@@ -404,7 +430,7 @@ async function poangKlick(g, varde, on401) {
     const res = await anropaMedToken("/poang", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ grupp_namn: g.grupp_namn, poang: nytt }),
+      body: JSON.stringify({ grupp_namn: g.grupp_namn, poang: nytt, lage: hamtaDelningslage() }),
     }, on401);
     if (!res.ok) throw new Error("Servern svarade med fel");
   } catch (fel) {
@@ -420,7 +446,11 @@ async function poangKlick(g, varde, on401) {
 async function nollstallPoang(on401) {
   if (!window.confirm("Nollställa poängen för alla grupper? Sparas INTE i historiken.")) return;
   try {
-    const res = await anropaMedToken("/poang/nollstall", { method: "POST" }, on401);
+    const res = await anropaMedToken("/poang/nollstall", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lage: hamtaDelningslage() }),
+    }, on401);
     if (!res.ok) throw new Error("Servern svarade med fel");
     await laddaPoang(on401);
   } catch (fel) {

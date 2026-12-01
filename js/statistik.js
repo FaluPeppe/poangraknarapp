@@ -9,6 +9,7 @@
 
 import { anropaMedToken } from "./auth.js";
 import { visaToast, formateraDatumTid } from "./ui.js";
+import { formateraAgare } from "./gruppminne.js";
 
 let vald_period = "vecka";
 let vald_visa = "spelare";
@@ -98,7 +99,9 @@ function rendera(historik, resultat, on401) {
           begarStatistik(historik, on401);
         };
         radRad.appendChild(cb);
-        radRad.appendChild(document.createTextNode(` ${o.namn} (${formateraDatumTid(o.datum, o.tid)})`));
+        radRad.appendChild(document.createTextNode(
+          ` ${o.namn} (${formateraDatumTid(o.datum, o.tid)}) · ${formateraAgare(o.agare)}`
+        ));
         periodForm.appendChild(radRad);
       });
     }

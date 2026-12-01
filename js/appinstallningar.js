@@ -10,7 +10,6 @@ import { byggInstalleraValjare } from "./installera.js";
 import { byggRotationslasValjare } from "./rotationslas.js";
 import { byggZoomlasValjare } from "./zoomlas.js";
 import { byggTextstorlekValjare } from "./textstorlek.js";
-import { byggGruppminneValjare } from "./gruppminne.js";
 
 export function initAppinstallningar() {
   const container = document.getElementById("appinstallningar-container");
@@ -32,7 +31,6 @@ export function initAppinstallningar() {
   kort.appendChild(byggRotationslasValjare());
   kort.appendChild(byggZoomlasValjare());
   kort.appendChild(byggLjudOchVibrationsval());
-  kort.appendChild(byggGruppminneValjare());
   kort.appendChild(byggInstalleraValjare());
   container.appendChild(kort);
 }

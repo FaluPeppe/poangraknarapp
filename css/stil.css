@@ -686,6 +686,30 @@ body {
 }
 .spelar-pillar .spelar-pill.vald { color: white; }
 
+/* Delningsväljare (Delad/Egen match, Dela in grupper + Poäng-skärmen) - en
+   liten, diskret badge-knapp. Grå/neutral som standard ("delad" - det man
+   inte ska behöva lägga märke till), varm/gul när man kört "egen" - ett
+   medvetet val av "man SKA lägga märke till att man avviker". */
+.delningsvaljare {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #ddd;
+  background: #f7f7f7;
+  color: #555;
+  border-radius: 14px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.delningsvaljare-egen {
+  background: #fff3cd;
+  border-color: #f0c36d;
+  color: #7a5b00;
+}
+.poang-delningsrad { display: flex; justify-content: center; margin-bottom: 10px; }
+
 .radio-rad {
   display: flex;
   align-items: center;

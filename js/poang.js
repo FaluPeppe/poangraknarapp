@@ -473,6 +473,7 @@ async function nollstallPoang(grupper, on401) {
 function byggTidtagare(on401) {
   const wrapper = document.createElement("div");
   wrapper.className = "tidtagare";
+  wrapper.id = "tidtagare-wrapper";
 
   const visad_tid = timer_har_startats ? timer_sekunder_kvar : (timer_minuter * 60 + timer_sekunder_satt);
 
@@ -605,6 +606,16 @@ function oppnaTidtagareDialog(on401) {
   document.body.appendChild(overlay);
 }
 
+// Samma tydliga bekräftelse (puls + vibration) vid både Starta och Pausa -
+// se vaxlaTidtagare.
+function pulseraStartKnapp(startKnapp) {
+  if (!startKnapp) return;
+  startKnapp.classList.remove("tidtagare-start-puls");
+  void startKnapp.offsetWidth; // tvinga om en redan pågående animation ska köras igen
+  startKnapp.classList.add("tidtagare-start-puls");
+  vibrera([35]);
+}
+
 async function vaxlaTidtagare(on401) {
   if (timer_kor) {
     // PAUSA - stanna klockan, behåll timer_sekunder_kvar orört, så nästa
@@ -613,6 +624,7 @@ async function vaxlaTidtagare(on401) {
     if (timer_id) { clearInterval(timer_id); timer_id = null; }
     const startKnapp = document.getElementById("tidtagare-start-knapp");
     if (startKnapp) startKnapp.textContent = "▶ Starta";
+    pulseraStartKnapp(startKnapp);
     return;
   }
 
@@ -644,15 +656,8 @@ async function vaxlaTidtagare(on401) {
 
   timer_kor = true;
   const startKnapp = document.getElementById("tidtagare-start-knapp");
-  if (startKnapp) {
-    startKnapp.textContent = "Pausa";
-    // Extra, tydligare bekräftelse på att klockan verkligen startade -
-    // en kort puls (CSS) + ett lätt vibrationstryck, utöver textbytet.
-    startKnapp.classList.remove("tidtagare-start-puls");
-    void startKnapp.offsetWidth; // tvinga om en redan pågående animation ska köras igen
-    startKnapp.classList.add("tidtagare-start-puls");
-  }
-  vibrera([35]);
+  if (startKnapp) startKnapp.textContent = "Pausa";
+  pulseraStartKnapp(startKnapp);
 
   timer_id = setInterval(() => tidtagareTick(on401), 1000);
 }
@@ -678,7 +683,10 @@ function nollstallTidtagare(on401) {
   timer_har_startats = false;
   if (timer_id) { clearInterval(timer_id); timer_id = null; }
   timer_sekunder_kvar = timer_minuter * 60 + timer_sekunder_satt;
-  laddaPoang(on401);
+  // Byt bara ut tidtagar-widgeten (siffror + knappar), inte hela
+  // Poäng-skärmen - grupperna/poängen rörs inte av detta.
+  const gammal = document.getElementById("tidtagare-wrapper");
+  if (gammal) gammal.replaceWith(byggTidtagare(on401));
 }
 
 async function sparaTidtagarInstallning(on401) {

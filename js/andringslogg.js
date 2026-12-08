@@ -11,9 +11,10 @@
 // Siffrorna är inte decimaler: efter 1.9 kommer 1.10. v1.0 = den dag
 // changeloggen infördes (2026-09-29).
 
-export const VERSION = "1.9.1";
+export const VERSION = "1.9.2";
 
 const LOGG = [
+  { datum: "2026-12-08", text: "Poäng-vyn: tidtagarsiffrorna hoppar inte längre till när klockan startas, Starta-knappen ger en tydligare bekräftelse (puls + vibration), och Nollställ poäng ritar inte om hela skärmen längre. Sekund-stegaren i tid-dialogen snurrar nu runt (45→0) istället för att fastna på 59." },
   { datum: "2026-12-01", text: "Tryck på \"?\" bredvid Delad/Egen match-knappen för en kort förklaring av skillnaden. \"✓ Godkänn och kör igång\" i Dela in grupper tar nu alltid till Poäng, oavsett om du kom från Närvaro eller Poäng." },
   { datum: "2026-12-01", text: "Nytt: kör en egen, parallell poängmatch. En liten knapp på Dela in grupper och Poäng (\"👥 Delad\"/\"🔒 Egen match\") växlar till dina egna grupper och din egen poängräkning, utan att påverka den delade matchen. Sparas och syns i Historik/Statistik precis som vanligt. Ersätter den gamla \"Spara gruppindelning\"-inställningen, som tagits bort." },
   { datum: "2026-12-01", text: "Statistik → Poäng per spelare räknar nu rätt även om ni byter spelare mellan grupperna mitt i matchen (t.ex. en joker) - varje spelare får bara poängen för den tid hen faktiskt var med i gruppen." },

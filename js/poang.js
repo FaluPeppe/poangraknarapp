@@ -408,7 +408,7 @@ function byggAvslutningsrad(grupper, on401) {
   const nollstallKnapp = document.createElement("button");
   nollstallKnapp.className = "knapp-nollstall-poang";
   nollstallKnapp.textContent = "↺ Nollställ poäng";
-  nollstallKnapp.onclick = () => nollstallPoang(on401);
+  nollstallKnapp.onclick = () => nollstallPoang(grupper, on401);
   rad.appendChild(nollstallKnapp);
 
   return rad;
@@ -443,7 +443,11 @@ async function poangKlick(g, varde, on401) {
   }
 }
 
-async function nollstallPoang(on401) {
+// Patchar bara ner poängsiffrorna till 0 i DOM:en (samma mönster som
+// poangKlick) istället för att hämta om och rita om hela skärmen -
+// Nollställ rör aldrig gruppindelningen, bara poängen, så det finns
+// inget annat som behöver uppdateras.
+async function nollstallPoang(grupper, on401) {
   if (!window.confirm("Nollställa poängen för alla grupper? Sparas INTE i historiken.")) return;
   try {
     const res = await anropaMedToken("/poang/nollstall", {
@@ -452,7 +456,14 @@ async function nollstallPoang(on401) {
       body: JSON.stringify({ lage: hamtaDelningslage() }),
     }, on401);
     if (!res.ok) throw new Error("Servern svarade med fel");
-    await laddaPoang(on401);
+    grupper.forEach(g => {
+      g.poang = 0;
+      const el = document.getElementById("poang_" + g.grupp_namn);
+      if (el) {
+        el.textContent = 0;
+        el.setAttribute("data-poang", "0");
+      }
+    });
   } catch (fel) {
     if (fel.message !== "Utloggad") visaToast("Kunde inte nollställa poängen.");
   }
@@ -633,7 +644,15 @@ async function vaxlaTidtagare(on401) {
 
   timer_kor = true;
   const startKnapp = document.getElementById("tidtagare-start-knapp");
-  if (startKnapp) startKnapp.textContent = "Pausa";
+  if (startKnapp) {
+    startKnapp.textContent = "Pausa";
+    // Extra, tydligare bekräftelse på att klockan verkligen startade -
+    // en kort puls (CSS) + ett lätt vibrationstryck, utöver textbytet.
+    startKnapp.classList.remove("tidtagare-start-puls");
+    void startKnapp.offsetWidth; // tvinga om en redan pågående animation ska köras igen
+    startKnapp.classList.add("tidtagare-start-puls");
+  }
+  vibrera([35]);
 
   timer_id = setInterval(() => tidtagareTick(on401), 1000);
 }

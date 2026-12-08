@@ -267,21 +267,30 @@ body {
   text-align: center;
   margin-bottom: 12px;
 }
+/* Allt boxmodell/typsnitt sitter här, OVILLKORLIGT - oavsett om elementet
+   är en <button> (innan start) eller <div> (efter), och oavsett om
+   -redigerbar-klassen är på eller av (den togs bort via en DOM-patch, inte
+   en omrendering, vid själva starten - se vaxlaTidtagare). Annars faller
+   webbläsarens default-knappstil (kant/padding/bakgrund) tillbaka in och
+   siffrorna "hoppar till" i storlek/position just när klockan startar. */
 .tidtagare-display {
+  display: inline-block;
   font-size: 48px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  margin-bottom: 8px;
+  font-family: inherit;
+  color: inherit;
+  line-height: normal;
+  margin: 0 0 8px;
+  padding: 4px 38px 4px 18px;
+  border: none;
+  border-radius: 16px;
+  background: transparent;
 }
 /* Stordisplayen som knapp, innan klockan startats - "tryck för att ändra
    tiden" ska synas utan text (se js/poang.js byggTidtagare/oppnaTidtagareDialog). */
 .tidtagare-display-redigerbar {
-  font-family: inherit;
-  color: inherit;
-  border: none;
   background: #f2f2f2;
-  border-radius: 16px;
-  padding: 4px 38px 4px 18px;
   cursor: pointer;
   position: relative;
 }
@@ -308,6 +317,18 @@ body {
   gap: 8px;
 }
 .tidtagare-knapprad button { flex: 1; }
+
+/* Extra, tydligare bekräftelse på att klockan verkligen startade - utöver
+   den vanliga :active-tryckningen (som kan hinna sluta synas innan man
+   lyft fingret). En kort ring som pulserar ut och tonar bort. Klassen
+   läggs bara på en kort stund via JS (se vaxlaTidtagare). */
+@keyframes tidtagare-start-puls {
+  0% { box-shadow: 0 0 0 0 rgba(26, 26, 26, 0.45); }
+  100% { box-shadow: 0 0 0 14px rgba(26, 26, 26, 0); }
+}
+#tidtagare-start-knapp.tidtagare-start-puls {
+  animation: tidtagare-start-puls 0.5s ease-out;
+}
 
 /* ---- Skärm-navigering ---- */
 .skarm-nav {

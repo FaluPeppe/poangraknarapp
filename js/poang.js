@@ -613,7 +613,7 @@ function pulseraStartKnapp(startKnapp) {
   startKnapp.classList.remove("tidtagare-start-puls");
   void startKnapp.offsetWidth; // tvinga om en redan pågående animation ska köras igen
   startKnapp.classList.add("tidtagare-start-puls");
-  vibrera([35]);
+  vibrera([40, 30, 40]); // kort dubbelpuls - tydligare än ett enda kort tryck
 }
 
 async function vaxlaTidtagare(on401) {

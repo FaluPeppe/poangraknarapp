@@ -484,9 +484,13 @@ body {
   background: white;
   color: inherit;
 }
-/* Statistik: Från/Till-fälten vid "Anpassat datumintervall", sida vid sida. */
+/* Statistik: Från/Till-fälten vid "Anpassat datumintervall", sida vid sida.
+   min-width: 0 är nödvändigt - datum-inputen har ett eget intrinsic
+   minsta-bredd-krav (t.ex. iOS plats för "10 dec. 2026") som annars
+   tvingar flex-boxen bredare än kortet och poppar ut över kanten. */
 .statistik-datumrad { display: flex; gap: 10px; }
-.statistik-datumrad > div { flex: 1; }
+.statistik-datumrad > div { flex: 1; min-width: 0; }
+.statistik-datumrad input[type="date"] { min-width: 0; }
 /* Statistik: "Markera alla"/"Avmarkera alla" ovanför matchlistan vid
    "Välj matcher själv". */
 .statistik-markera-rad { display: flex; gap: 16px; margin-bottom: 8px; }

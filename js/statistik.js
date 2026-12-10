@@ -1,6 +1,7 @@
-// Statistik-skärmen. Tre tidsperioder (senaste veckan/månaden, eller välj
-// specifika matcher själv) och två vyer (poäng per spelare, poäng per
-// grupp) - matchar Shiny-appens "Statistik"-skärm.
+// Statistik-skärmen. Tidsperiod väljs i en dropdown (rullande senaste
+// 7/30 dagarna, förra veckan/månaden, ett anpassat datumintervall, alla
+// matcher, eller specifika matcher själv) och två vyer (poäng per spelare,
+// poäng per grupp) - matchar Shiny-appens "Statistik"-skärm.
 //
 // Ingen "Visa statistik"-knapp: listan hämtas direkt när skärmen öppnas och
 // uppdateras automatiskt när man byter val. Snabba klick (t.ex. bocka i
@@ -11,10 +12,73 @@ import { anropaMedToken } from "./auth.js";
 import { visaToast, formateraDatumTid } from "./ui.js";
 import { formateraAgare } from "./gruppminne.js";
 
-let vald_period = "vecka";
+let vald_period = "senaste7";
 let vald_visa = "spelare";
 let valda_omgangar = new Set();
+// Defaultintervallet för "Anpassat datumintervall" innan man ändrat något
+// själv - Till = idag (Peters uttryckliga önskan), Från en vecka innan.
+let anpassat_fran = tillIsoDatum(plusDagar(idagLokal(), -7));
+let anpassat_till = tillIsoDatum(idagLokal());
 let hamta_timer = null;
+
+// ---- Datumhjälp för periodväljaren - alla etiketter (datumspann/
+// månadsnamn) räknas ut lokalt i webbläsaren, EN gång per rendering, bara
+// för visningens skull. Själva filtreringen sker på servern (worker.js:
+// GET /statistik), som räknar på CURRENT_DATE i databasen - marginella
+// tidszonsskillnader mellan de två spelar ingen roll för en etikett. ----
+const MANADER_KORT = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+const MANADER_LANGA = [
+  "januari", "februari", "mars", "april", "maj", "juni",
+  "juli", "augusti", "september", "oktober", "november", "december",
+];
+
+function idagLokal() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+function plusDagar(d, n) {
+  const r = new Date(d);
+  r.setDate(r.getDate() + n);
+  return r;
+}
+function tillIsoDatum(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function kortDatum(d) {
+  return `${d.getDate()} ${MANADER_KORT[d.getMonth()]}`;
+}
+// "4–10 dec" inom samma månad, annars "28 nov–4 dec".
+function datumspann(fran, till) {
+  if (fran.getFullYear() === till.getFullYear() && fran.getMonth() === till.getMonth()) {
+    return `${fran.getDate()}–${till.getDate()} ${MANADER_KORT[till.getMonth()]}`;
+  }
+  return `${kortDatum(fran)}–${kortDatum(till)}`;
+}
+// Måndagen i samma kalendervecka som d (d.getDay(): 0 = söndag).
+function mandagAvVecka(d) {
+  const veckodag = d.getDay();
+  return plusDagar(d, veckodag === 0 ? -6 : 1 - veckodag);
+}
+
+// Periodalternativen till dropdownen - etiketterna med datum/månadsnamn
+// räknas om varje gång (dagsfärskt), så "idag" i spannen är alltid rätt.
+function periodAlternativ() {
+  const nu = idagLokal();
+  const dennaVeckansMandag = mandagAvVecka(nu);
+  const forraVeckansMandag = plusDagar(dennaVeckansMandag, -7);
+  const forraVeckansSondag = plusDagar(forraVeckansMandag, 6);
+  const forraManadensForsta = new Date(nu.getFullYear(), nu.getMonth() - 1, 1);
+  return [
+    { varde: "senaste7", etikett: `Senaste 7 dagarna (${datumspann(plusDagar(nu, -7), nu)})` },
+    { varde: "forra_vecka", etikett: `Förra veckan (${datumspann(forraVeckansMandag, forraVeckansSondag)})` },
+    { varde: "senaste30", etikett: `Senaste 30 dagarna (${datumspann(plusDagar(nu, -30), nu)})` },
+    { varde: "forra_manad", etikett: `Förra månaden (${MANADER_LANGA[forraManadensForsta.getMonth()]})` },
+    { varde: "anpassat", etikett: "Anpassat datumintervall" },
+    { varde: "alla", etikett: "Alla matcher" },
+    { varde: "valj", etikett: "Välj matcher själv" },
+  ];
+}
 
 export async function initStatistik(on401) {
   if (hamta_timer) { clearTimeout(hamta_timer); hamta_timer = null; }
@@ -59,27 +123,54 @@ function rendera(historik, resultat, on401) {
   periodRubrik.textContent = "Tidsperiod";
   periodForm.appendChild(periodRubrik);
 
-  [
-    { varde: "vecka", etikett: "Senaste veckan" },
-    { varde: "manad", etikett: "Senaste månaden" },
-    { varde: "valj", etikett: "Välj Poängmatcher själv" },
-  ].forEach(p => {
-    const radRad = document.createElement("label");
-    radRad.className = "radio-rad";
-    const radio = document.createElement("input");
-    radio.type = "radio";
-    radio.name = "statistik-period";
-    radio.value = p.varde;
-    radio.checked = vald_period === p.varde;
-    radio.onchange = () => {
-      vald_period = p.varde;
-      rendera(historik, resultat, on401); // visa/dölj matchlistan
-      begarStatistik(historik, on401);
-    };
-    radRad.appendChild(radio);
-    radRad.appendChild(document.createTextNode(" " + p.etikett));
-    periodForm.appendChild(radRad);
+  // Dropdown istället för radioknappar - annars blir det för många rader
+  // (och bara den/de relevanta extrakontrollerna visas under, se nedan).
+  const periodSelect = document.createElement("select");
+  periodAlternativ().forEach(p => {
+    const opt = document.createElement("option");
+    opt.value = p.varde;
+    opt.textContent = p.etikett;
+    opt.selected = vald_period === p.varde;
+    periodSelect.appendChild(opt);
   });
+  periodSelect.onchange = () => {
+    vald_period = periodSelect.value;
+    rendera(historik, resultat, on401); // visa/dölj datumfälten eller matchlistan
+    begarStatistik(historik, on401);
+  };
+  periodForm.appendChild(periodSelect);
+
+  if (vald_period === "anpassat") {
+    const datumRad = document.createElement("div");
+    datumRad.className = "statistik-datumrad";
+
+    const franLabel = document.createElement("label");
+    franLabel.textContent = "Från";
+    franLabel.htmlFor = "statistik-fran-input";
+    const franInput = document.createElement("input");
+    franInput.type = "date";
+    franInput.id = "statistik-fran-input";
+    franInput.value = anpassat_fran;
+    franInput.max = anpassat_till;
+    franInput.onchange = () => { anpassat_fran = franInput.value; begarStatistik(historik, on401); };
+    const franWrapper = document.createElement("div");
+    franWrapper.append(franLabel, franInput);
+
+    const tillLabel = document.createElement("label");
+    tillLabel.textContent = "Till";
+    tillLabel.htmlFor = "statistik-till-input";
+    const tillInput = document.createElement("input");
+    tillInput.type = "date";
+    tillInput.id = "statistik-till-input";
+    tillInput.value = anpassat_till;
+    tillInput.min = anpassat_fran;
+    tillInput.onchange = () => { anpassat_till = tillInput.value; begarStatistik(historik, on401); };
+    const tillWrapper = document.createElement("div");
+    tillWrapper.append(tillLabel, tillInput);
+
+    datumRad.append(franWrapper, tillWrapper);
+    periodForm.appendChild(datumRad);
+  }
 
   if (vald_period === "valj") {
     if (historik.length === 0) {
@@ -88,6 +179,29 @@ function rendera(historik, resultat, on401) {
       tom.textContent = "Inga sparade matcher att välja bland än.";
       periodForm.appendChild(tom);
     } else {
+      const markeraRad = document.createElement("div");
+      markeraRad.className = "statistik-markera-rad";
+      const markeraAlla = document.createElement("button");
+      markeraAlla.type = "button";
+      markeraAlla.className = "text-lank-knapp";
+      markeraAlla.textContent = "Markera alla";
+      markeraAlla.onclick = () => {
+        historik.forEach(o => valda_omgangar.add(o.id));
+        rendera(historik, resultat, on401);
+        begarStatistik(historik, on401);
+      };
+      const avmarkeraAlla = document.createElement("button");
+      avmarkeraAlla.type = "button";
+      avmarkeraAlla.className = "text-lank-knapp";
+      avmarkeraAlla.textContent = "Avmarkera alla";
+      avmarkeraAlla.onclick = () => {
+        valda_omgangar.clear();
+        rendera(historik, resultat, on401);
+        begarStatistik(historik, on401);
+      };
+      markeraRad.append(markeraAlla, avmarkeraAlla);
+      periodForm.appendChild(markeraRad);
+
       historik.forEach(o => {
         const radRad = document.createElement("label");
         radRad.className = "radio-rad";
@@ -175,6 +289,9 @@ async function hamtaStatistik(historik, on401) {
   const params = new URLSearchParams({ period: vald_period, visa: vald_visa });
   if (vald_period === "valj") {
     params.set("omgangar", [...valda_omgangar].join(","));
+  } else if (vald_period === "anpassat") {
+    params.set("fran", anpassat_fran);
+    params.set("till", anpassat_till);
   }
   try {
     const res = await anropaMedToken(`/statistik?${params.toString()}`, {}, on401);

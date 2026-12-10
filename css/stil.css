@@ -474,6 +474,22 @@ body {
   font-size: 0.9375rem;
   margin-bottom: 12px;
 }
+.avsluta-form select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #ddd;
+  font-size: 0.9375rem;
+  margin-bottom: 12px;
+  background: white;
+  color: inherit;
+}
+/* Statistik: Från/Till-fälten vid "Anpassat datumintervall", sida vid sida. */
+.statistik-datumrad { display: flex; gap: 10px; }
+.statistik-datumrad > div { flex: 1; }
+/* Statistik: "Markera alla"/"Avmarkera alla" ovanför matchlistan vid
+   "Välj matcher själv". */
+.statistik-markera-rad { display: flex; gap: 16px; margin-bottom: 8px; }
 .historik-rubrik { font-size: 0.9375rem; margin: 0 0 10px 0; }
 .historik-lista { display: flex; flex-direction: column; gap: 10px; }
 .omappen-text p { font-size: 0.875rem; color: #444; line-height: 1.45; margin: 0 0 10px 0; }
